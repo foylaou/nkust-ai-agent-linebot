@@ -1,0 +1,69 @@
+# 生產環境
+# 使用方式:
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# 重要差異(相對於 docker-compose.yml):
+#   - db 完全不暴露 port,僅在 internal network 由 app 連線
+#   - app 綁 127.0.0.1:8000,前面務必接反向代理 (Nginx / Caddy / Traefik) 提供 HTTPS
+#     LINE 平台只接受 HTTPS webhook
+#   - restart: always,自動拉回服務
+#   - 不暴露 docker socket、不掛 source code(走 image 內部複製)
+#
+# .env 由你自己準備好,絕對不要進 git
+
+services:
+  app:
+    build: .
+    image: line-adk:prod
+    container_name: line-adk-app
+    env_file:
+      - .env
+    environment:
+      MEMORY_BACKEND: postgres
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      GOOGLE_OAUTH_CLIENT_SECRETS: /app/src/secret/credentials.local.json
+    ports:
+      # 只綁 loopback,給 host 上的 nginx/caddy 反代
+      # 想用 docker 上的 reverse proxy 容器,改成 expose: ["8000"]
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # 讀-only mount OAuth client 憑證(prod 通常從 secret manager / vault 拉)
+      - ./src/secret/credentials.local.json:/app/src/secret/credentials.local.json:ro
+    restart: always
+    networks:
+      - line-adk-net
+    # production 開多個 worker(視 CPU 調整)
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: line-adk-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-adk_memory}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required in .env}
+    # ❗ 故意不寫 ports:DB 只在 docker 內部 network 對 app 開放
+    expose:
+      - "5432"
+    volumes:
+      - pgdata-prod:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-adk_memory}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: always
+    networks:
+      - line-adk-net
+
+volumes:
+  pgdata-prod:
+
+networks:
+  line-adk-net:
+    driver: bridge

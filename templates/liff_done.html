@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>授權完成</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+         padding:48px 20px;max-width:480px;margin:0 auto;text-align:center;color:#222}
+    .check{font-size:72px;line-height:1}
+    h1{font-size:22px;margin:16px 0 8px;color:#06c755}
+    p{color:#555;line-height:1.6}
+  </style>
+</head>
+<body>
+  <div class="check">✅</div>
+  <h1>授權完成</h1>
+  <p id="msg">正在回到 LINE…</p>
+
+  <script>
+    (async () => {
+      try {
+        await liff.init({ liffId: "{{ liff_id }}" });
+      } catch (e) { /* ignore */ }
+
+      if (window.liff && liff.isInClient()) {
+        // 在 LIFF 內:1.5 秒後自動關閉
+        setTimeout(() => liff.closeWindow(), 1500);
+      } else {
+        // 在外部瀏覽器:提示使用者手動關閉
+        document.getElementById('msg').textContent = "請關閉此分頁並返回 LINE。";
+      }
+    })();
+  </script>
+</body>
+</html>

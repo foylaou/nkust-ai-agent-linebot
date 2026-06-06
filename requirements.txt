@@ -1,0 +1,29 @@
+# --- Web Server ---
+fastapi
+uvicorn[standard]
+jinja2  # for LIFF templates
+
+# --- LINE Messaging API ---
+line-bot-sdk>=3.14.0
+
+# --- AI Agent Frameworks ---
+google-genai
+google-adk
+ollama
+openai
+litellm
+
+# --- Google Calendar / Gmail API ---
+google-auth-oauthlib
+google-api-python-client
+
+# --- Utilities ---
+python-dotenv
+requests
+pydantic
+pytz
+protobuf
+
+# --- Extra Memory (擇一啟用,預設 inmemory 不需要) ---
+psycopg2-binary
+redis

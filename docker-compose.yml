@@ -1,0 +1,61 @@
+# 本地開發 / 測試用
+# 使用方式:
+#   1. .env 填入 NGROK_AUTHTOKEN (從 https://dashboard.ngrok.com/get-started/your-authtoken 取得)
+#   2. docker compose up --build
+#
+# 服務:
+# - app   : http://localhost:8000  (FastAPI + LINE webhook)
+# - db    : localhost:5432         (PG 暴露,方便用 DBeaver / psql 連線)
+# - ngrok : http://localhost:4040  (ngrok 管理介面,看公開 https URL)
+#
+# 啟動後到 http://localhost:4040 抓 https://xxxx.ngrok-free.app,
+# 把 https://xxxx.ngrok-free.app/callback 貼到 LINE Channel webhook URL。
+
+services:
+  app:
+    build: .
+    image: line-adk:local
+    container_name: line-adk-app
+    env_file:
+      - .env
+    environment:
+      MEMORY_BACKEND: postgres
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      GOOGLE_OAUTH_CLIENT_SECRETS: /app/src/secret/credentials.local.json
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      line-adk-net:
+        ipv4_address: 172.19.0.3
+
+  db:
+    build: ./db
+    image: line-adk-db:local
+    container_name: line-adk-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-adk_memory}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+    volumes:
+      - pgdata-local:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-adk_memory}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      line-adk-net:
+        ipv4_address: 172.19.0.2
+volumes:
+  pgdata-local:
+
+networks:
+  line-adk-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.19.0.0/16
